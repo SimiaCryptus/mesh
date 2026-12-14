@@ -6,6 +6,7 @@
   "href": "index.html",
   "readme": "README.md",
   "demo": "demo/series/index.html",
+  "video": "demo/demo.mp4",
   "order": 14,
   "section": "featured",
   "icon": "ME",
