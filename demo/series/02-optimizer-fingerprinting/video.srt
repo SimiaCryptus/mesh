@@ -1,24 +1,24 @@
 1
-00:00:05,050 --> 00:00:13,530
+00:00:04,179 --> 00:00:12,659
 When edge-length entropy is active, many different tessellations tie for optimal energy. Which one wins depends on the optimizer itself.
 
 2
-00:00:13,990 --> 00:00:22,550
+00:00:13,112 --> 00:00:21,672
 Let's raise the edge-length entropy weight lambda len and keep area minimization active so the surface wraps tightly while equalizing edge lengths.
 
 3
-00:00:23,009 --> 00:00:31,649
+00:00:22,126 --> 00:00:30,766
 First, we run Adam. Adaptive per-coordinate momentum contracts the mesh steadily, settling into Adam's characteristic facet pattern.
 
 4
-00:00:49,867 --> 00:01:00,667
+00:00:36,477 --> 00:00:47,277
 Now reset and switch to L-BFGS. Its quasi-Newton curvature memory takes bolder, coordinated steps until collision resets redirect the trajectory.
 
 5
-00:01:21,686 --> 00:01:32,006
+00:00:53,245 --> 00:01:03,565
 Finally, reset and select QQN, the Quadratic-Quasi-Newton method. Its curved search path bends from gradient descent into quasi-Newton strides.
 
 6
-00:02:46,044 --> 00:02:55,084
+00:01:29,630 --> 00:01:38,670
 Same starting mesh, same energy, same hard wall—yet each optimizer writes its own geometric fingerprint onto the converged surface.
 
