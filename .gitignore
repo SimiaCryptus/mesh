@@ -1,0 +1,5 @@
+e2e/.tts-cache/
+e2e/test-results/
+e2e/node_modules/
+demo/main-video/assets/clips/
+demo/main-video/.hyperframes/

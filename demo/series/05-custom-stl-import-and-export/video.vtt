@@ -1,0 +1,26 @@
+WEBVTT
+
+1
+00:00:04.744 --> 00:00:14.824
+You are not limited to the built-in sphere. The Geometry I/O section lets you import any closed STL mesh as the keep-out core and export the wrapped enclosure.
+
+2
+00:00:15.282 --> 00:00:27.202
+Click Import inner STL to load an elongated rectangular beam. The lab automatically welds vertices, orients normals outward, centers the mesh, and scales it to the fit radius.
+
+3
+00:00:27.766 --> 00:00:37.846
+Now switch to QQN and press Run. Watch the spherical outer mesh deform asymmetrically, hugging the flat faces and sharp edges of the imported bar.
+
+4
+00:01:18.211 --> 00:01:26.931
+Orbiting around the scene shows how the cyan triangulated skin conforms cleanly around the rectangular obstacle without ever crossing its boundary.
+
+5
+00:01:27.498 --> 00:01:35.978
+Enable Export in source units and click Export outer STL to download a ready-to-use binary STL of the finished enclosure.
+
+6
+00:01:36.525 --> 00:01:42.685
+Finally, click Use default sphere anytime to restore the built-in icosphere keep-out shape.
+

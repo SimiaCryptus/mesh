@@ -1,0 +1,39 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      font-family: Inter, sans-serif;
+    }
+    .fx-ring {
+      position: absolute;
+      width: 64px;
+      height: 64px;
+      margin-left: -32px;
+      margin-top: -32px;
+      border-radius: 999px;
+      border: 4px solid var(--brandColor, #77ffbb);
+      background: color-mix(in oklch, var(--brandColor, #77ffbb) 18%, transparent);
+    }
+  </style>
+  <div id="root" data-composition-id="fx-overlay" data-width="1920" data-height="1080">
+    <div class="fx-ring" data-layout-ignore></div>
+  </div>
+  <script>
+    const hostRoot = document.currentScript.parentElement.querySelector('#root');
+    const vars = window.__hyperframes?.getVariables?.() || {};
+    const ring = hostRoot.querySelector('.fx-ring');
+    ring.style.left = `${vars.x ?? 960}px`;
+    ring.style.top = `${vars.y ?? 540}px`;
+
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      ring,
+      { opacity: 0.95, scale: 0.45 },
+      { opacity: 0, scale: 2.1, duration: 0.65, ease: 'power2.out' },
+      0.02
+    );
+    window.__timelines['fx-overlay'] = tl;
+  </script>
+</template>

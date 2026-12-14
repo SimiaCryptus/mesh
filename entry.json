@@ -5,6 +5,7 @@
   "category": "lab",
   "href": "index.html",
   "readme": "README.md",
+  "demo": "demo/series/index.html",
   "order": 14,
   "section": "featured",
   "icon": "ME",

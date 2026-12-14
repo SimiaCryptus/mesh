@@ -1,0 +1,122 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(
+          circle at 20% 22%,
+          color-mix(in oklch, var(--brandColor, #77ffbb) 22%, transparent),
+          transparent 48%
+        ),
+        radial-gradient(
+          circle at 80% 78%,
+          color-mix(in oklch, var(--accentColor, #99ccff) 20%, transparent),
+          transparent 50%
+        ),
+        var(--bgCanvas, #0b0d12);
+      font-family: Inter, sans-serif;
+      color: var(--textColor, #eef4f8);
+    }
+    .intro-card {
+      max-width: 1380px;
+      padding: 68px 84px;
+      border-radius: 28px;
+      background: color-mix(in oklch, var(--bgSurface, #171a20) 90%, transparent);
+      border: 1px solid color-mix(in oklch, var(--brandColor, #77ffbb) 34%, transparent);
+    }
+    .intro-eyebrow {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--brandColor, #77ffbb);
+      margin-bottom: 18px;
+    }
+    .intro-title {
+      margin: 0 0 22px;
+      font-size: 80px;
+      line-height: 1.05;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+    }
+    .intro-sub {
+      margin: 0 0 28px;
+      font-size: 30px;
+      line-height: 1.4;
+      color: var(--textMuted, #94a3b8);
+      max-width: 1020px;
+    }
+    .intro-badges {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .intro-badge {
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--brandColor, #77ffbb);
+      background: color-mix(in oklch, var(--brandColor, #77ffbb) 12%, transparent);
+      border: 1px solid color-mix(in oklch, var(--brandColor, #77ffbb) 35%, transparent);
+    }
+  </style>
+  <div id="root" data-composition-id="intro" data-width="1920" data-height="1080">
+    <div class="intro-card">
+      <div class="intro-eyebrow" id="intro-eyebrow">Cognotik Math</div>
+      <h1 class="intro-title" id="intro-title">Constrained Mesh Enclosure Lab</h1>
+      <p class="intro-sub" id="intro-sub"></p>
+      <div class="intro-badges" id="intro-badges"></div>
+    </div>
+  </div>
+  <script>
+    const vars = window.__hyperframes?.getVariables?.() || {};
+    if (vars.eyebrow) document.getElementById('intro-eyebrow').textContent = vars.eyebrow;
+    if (vars.title) document.getElementById('intro-title').textContent = vars.title;
+    if (vars.subtitle) document.getElementById('intro-sub').textContent = vars.subtitle;
+    const badgesEl = document.getElementById('intro-badges');
+    if (Array.isArray(vars.badges) && vars.badges.length > 0) {
+      badgesEl.innerHTML = '';
+      for (const b of vars.badges) {
+        const span = document.createElement('span');
+        span.className = 'intro-badge';
+        span.setAttribute('data-layout-ignore', '');
+        span.textContent = String(b);
+        badgesEl.appendChild(span);
+      }
+    }
+
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      '.intro-card',
+      { opacity: 0.92, y: 12, scale: 0.985 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'power3.out' },
+      0
+    )
+      .fromTo(
+        '#intro-title',
+        { opacity: 0.85, y: 10 },
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' },
+        0
+      )
+      .fromTo(
+        '#intro-sub',
+        { opacity: 0, y: 12 },
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        0.18
+      )
+      .fromTo(
+        '#intro-badges',
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' },
+        0.32
+      )
+      .to('.intro-card', { opacity: 0, y: -18, duration: 0.32, ease: 'power2.in' }, 2.75);
+    window.__timelines['intro'] = tl;
+  </script>
+</template>

@@ -1,0 +1,79 @@
+{
+  "projectName": "Constrained Mesh Enclosure Lab",
+  "tagline": "Differentiable shrink-wrap optimization with exact continuous collision detection.",
+  "repoUrl": "math.cognotik.com/experiments/mesh/",
+  "outputPath": "../demo.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "theme": {
+    "canvas": "#0b0d12",
+    "surface": "#171a20",
+    "brand": "#77ffbb",
+    "accent": "#99ccff",
+    "text": "#eef4f8",
+    "textMuted": "#94a3b8"
+  },
+  "intro": {
+    "durationSec": 3.2,
+    "eyebrow": "Cognotik Math",
+    "title": "Constrained Mesh Enclosure Lab",
+    "subtitle": "Differentiable shrink-wrap optimization with exact continuous collision detection.",
+    "badges": ["WebGL 3D", "Exact CCD", "STL I/O"]
+  },
+  "outro": {
+    "durationSec": 3.8,
+    "heading": "Explore the Mesh Enclosure Lab",
+    "subtitle": "Interactive 3D shrink-wrap physics in your browser — open source on GitHub.",
+    "url": "math.cognotik.com/experiments/mesh/",
+    "cta": "Launch Lab"
+  },
+  "defaults": {
+    "trimMode": "gameplay",
+    "maxDurationSec": 14,
+    "playbackRate": 1.0,
+    "hasAudio": true,
+    "showChapterBanner": true,
+    "chapterBannerDurationSec": 3.0,
+    "showCallouts": true,
+    "maxCalloutsPerClip": 2
+  },
+  "clips": [
+    {
+      "slug": "01-shrink-wrap-and-ccd",
+      "label": "Deformable Mesh & Keep-Out Core",
+      "startSec": 6.0,
+      "endSec": 15.4
+    },
+    {
+      "slug": "01-shrink-wrap-and-ccd",
+      "label": "Continuous Collision Shrink-Wrap",
+      "startSec": 24.4,
+      "endSec": 34.8
+    },
+    {
+      "slug": "02-optimizer-fingerprinting",
+      "label": "Optimizer Fingerprinting: Adam · L-BFGS · QQN",
+      "startSec": 165.8,
+      "endSec": 175.5
+    },
+    {
+      "slug": "03-energy-weights-and-volume",
+      "label": "Angular Regularity & Laplacian Smoothing",
+      "startSec": 41.2,
+      "endSec": 51.4
+    },
+    {
+      "slug": "04-clearance-collisions-and-retriangulation",
+      "label": "Hard Safety Clearance & Self-Collision",
+      "startSec": 42.3,
+      "endSec": 53.0
+    },
+    {
+      "slug": "05-custom-stl-import-and-export",
+      "label": "Custom STL Import & Binary Export",
+      "startSec": 27.5,
+      "endSec": 38.5
+    }
+  ]
+}

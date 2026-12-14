@@ -1,0 +1,20 @@
+1
+00:00:06,167 --> 00:00:15,047
+Welcome to the Constrained Mesh Enclosure Lab. A cyan deformable mesh wraps around an orange keep-out volume it is never allowed to touch.
+
+2
+00:00:15,638 --> 00:00:23,878
+Clicking Step runs a single gradient iteration. Every proposed vertex move is checked by continuous collision detection before committing.
+
+3
+00:00:24,606 --> 00:00:33,246
+Press Run to watch the surface shrink-wrap smoothly downhill under area minimization and Laplacian smoothness until it meets the inner barrier.
+
+4
+00:00:56,061 --> 00:01:04,861
+Drag to orbit and scroll to zoom in. Notice the crisp clearance gap around the orange core—an exact wall, not a soft penalty.
+
+5
+00:01:05,445 --> 00:01:13,045
+In the live metrics panel, surface area and volume drop while minimum clearance stays safely at or above delta safe.
+

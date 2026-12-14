@@ -1,0 +1,53 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      font-family: Inter, sans-serif;
+    }
+    .banner-pill {
+      position: absolute;
+      left: 112px;
+      bottom: 96px;
+      padding: 20px 32px;
+      border-radius: 16px;
+      background: color-mix(in oklch, var(--bgSurface, #171a20) 92%, transparent);
+      border-left: 6px solid var(--brandColor, #77ffbb);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      color: var(--textColor, #eef4f8);
+    }
+    .banner-eyebrow {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brandColor, #77ffbb);
+      margin-bottom: 6px;
+    }
+    .banner-title {
+      font-size: 34px;
+      font-weight: 800;
+      margin: 0;
+      color: var(--textColor, #eef4f8);
+    }
+  </style>
+  <div id="root" data-composition-id="banner-6" data-width="1920" data-height="1080">
+    <div class="banner-pill">
+      <div class="banner-eyebrow">06 · Constrained Mesh Enclosure Lab</div>
+      <div class="banner-title">Custom STL Import &amp; Binary Export</div>
+    </div>
+  </div>
+  <script>
+    const hostRoot = document.currentScript.parentElement.querySelector('#root');
+    const pill = hostRoot.querySelector('.banner-pill');
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      pill,
+      { opacity: 0, x: -36 },
+      { opacity: 1, x: 0, duration: 0.32, ease: 'power3.out' },
+      0.05
+    ).to(pill, { opacity: 0, x: -24, duration: 0.28, ease: 'power2.in' }, 2.55);
+    window.__timelines['banner-6'] = tl;
+  </script>
+</template>

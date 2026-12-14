@@ -1,0 +1,78 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(
+          circle at 75% 25%,
+          color-mix(in oklch, var(--brandColor, #77ffbb) 22%, transparent),
+          transparent 48%
+        ),
+        radial-gradient(
+          circle at 25% 78%,
+          color-mix(in oklch, var(--accentColor, #99ccff) 18%, transparent),
+          transparent 50%
+        ),
+        var(--bgCanvas, #0b0d12);
+      font-family: Inter, sans-serif;
+      color: var(--textColor, #eef4f8);
+    }
+    .outro-card {
+      text-align: center;
+      max-width: 1240px;
+      padding: 64px;
+    }
+    .outro-heading {
+      margin: 0 0 18px;
+      font-size: 74px;
+      font-weight: 900;
+      letter-spacing: -0.025em;
+    }
+    .outro-sub {
+      margin: 0 0 32px;
+      font-size: 28px;
+      color: var(--textMuted, #94a3b8);
+    }
+    .outro-url {
+      display: inline-block;
+      padding: 18px 38px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--bgCanvas, #0b0d12);
+      background: var(--brandColor, #77ffbb);
+    }
+  </style>
+  <div id="root" data-composition-id="outro" data-width="1920" data-height="1080">
+    <div class="outro-card">
+      <h1 class="outro-heading" id="outro-heading">Explore Today</h1>
+      <p class="outro-sub" id="outro-sub"></p>
+      <div class="outro-url" id="outro-url"></div>
+    </div>
+  </div>
+  <script>
+    const vars = window.__hyperframes?.getVariables?.() || {};
+    if (vars.heading) document.getElementById('outro-heading').textContent = vars.heading;
+    if (vars.subtitle) document.getElementById('outro-sub').textContent = vars.subtitle;
+    if (vars.url) document.getElementById('outro-url').textContent = vars.url;
+
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      '.outro-card',
+      { opacity: 0, y: 24, scale: 0.96 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'power3.out' },
+      0.05
+    ).fromTo(
+      '#outro-url',
+      { opacity: 0, scale: 0.9 },
+      { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.6)' },
+      0.35
+    );
+    window.__timelines['outro'] = tl;
+  </script>
+</template>
