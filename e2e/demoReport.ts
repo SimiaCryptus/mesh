@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -172,7 +173,10 @@ export class DemoReport {
     const safeSlug = slug
       .replace(/[^a-zA-Z0-9_-]+/g, "-")
       .replace(/^-|-$/g, "");
-    const filename = `${prefix}-${safeSlug}.png`;
+    const format = (process.env.DEMO_SCREENSHOT_FORMAT || "webp").trim().toLowerCase() === "png" ? "png" : "webp";
+    const maxWidth = Number.parseInt(process.env.DEMO_SCREENSHOT_MAX_WIDTH || "1280", 10);
+    const quality = Number.parseInt(process.env.DEMO_SCREENSHOT_QUALITY || "82", 10);
+    const filename = `${prefix}-${safeSlug}.${format}`;
     const absPath = path.join(this.screenshotsDir, filename);
     const relPath = `screenshots/${filename}`;
 
@@ -185,10 +189,25 @@ export class DemoReport {
       .catch(() => {});
 
     try {
-      await page.screenshot({
-        path: absPath,
-        fullPage: options?.fullPage ?? true,
-      });
+      if (format === "webp") {
+        const pngBuffer = await page.screenshot({
+          fullPage: options?.fullPage ?? true,
+        });
+        const args = [
+          "-y", "-hide_banner", "-loglevel", "error",
+          "-f", "image2pipe", "-vcodec", "png", "-i", "pipe:0",
+        ];
+        if (Number.isFinite(maxWidth) && maxWidth > 0) {
+          args.push("-vf", `scale='min(${maxWidth},iw)':-1:flags=lanczos`);
+        }
+        args.push("-c:v", "libwebp", "-quality", String(Number.isFinite(quality) ? quality : 82), "-frames:v", "1", absPath);
+        execFileSync("ffmpeg", args, { input: pngBuffer, stdio: ["pipe", "ignore", "pipe"] });
+      } else {
+        await page.screenshot({
+          path: absPath,
+          fullPage: options?.fullPage ?? true,
+        });
+      }
     } finally {
       await page
         .evaluate(() => {
