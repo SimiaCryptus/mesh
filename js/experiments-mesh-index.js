@@ -19,6 +19,7 @@ import { pointTriangleStaticTOI, sweptAABB, aabbOverlap } from './ccd.js';
 import { projectPointToPlane } from './resolve.js';
 import { retriangulate } from './retriangulate.js';
 import { add, sub, scale, norm } from './vec.js';
+import { createExperimentConfig } from '../../../js/experiment-config.js';
 
 // ---- weight sliders -----------------------------------------------------
 const W_SPEC = [
@@ -33,16 +34,18 @@ const weightsDiv = document.getElementById('weights');
 const wInputs = {};
 for (const [k, lab, lo, hi, def] of W_SPEC) {
   const l = document.createElement('label');
-  l.innerHTML = `${lab}<input type="range" min="${lo}" max="${hi}" step="0.01" value="${def}"><span class="val"></span>`;
+  l.className = 'exp-field exp-slider-row';
+  l.innerHTML = `<span class="exp-field-label">${lab}</span><input type="range" min="${lo}" max="${hi}" step="0.01" value="${def}" data-default="${def}"><output class="exp-value val"></output>`;
   const inp = l.querySelector('input'),
     span = l.querySelector('.val');
   const upd = () => {
     span.textContent = (+inp.value).toFixed(2);
     if (energy) energy.setWeights(currentWeights());
+    if (expConfig) expConfig.notifyChange();
   };
   inp.addEventListener('input', upd);
   weightsDiv.appendChild(l);
-  wInputs[k] = { inp, upd };
+  wInputs[k] = { inp, upd, def };
 }
 function currentWeights() {
   const w = {};
@@ -52,7 +55,10 @@ function currentWeights() {
 
 const dsafeInp = document.getElementById('dsafe');
 const dsafeV = document.getElementById('dsafeV');
-dsafeInp.addEventListener('input', () => (dsafeV.textContent = (+dsafeInp.value).toFixed(3)));
+dsafeInp.addEventListener('input', () => {
+  dsafeV.textContent = (+dsafeInp.value).toFixed(3);
+  if (expConfig) expConfig.notifyChange();
+});
 
 // ---- STL I/O DOM --------------------------------------------------------
 const fileInp = document.getElementById('stlFile');
@@ -62,6 +68,7 @@ const kinfo = document.getElementById('kinfo');
 
 // ---- lab state ----------------------------------------------------------
 let M, K, Kfaces, Kindex, Kedges, Medges, energy, P, opt, trust, topo;
+let expConfig = null;
 let importedK = null; // raw (unscaled) STL mesh: { P, F, name }
 let kFit = { scale: 1, center: [0, 0, 0] }; // p_fit = (p_src - center) * scale
 let stepCount = 0,
@@ -275,30 +282,87 @@ function updateMetrics() {
   document.getElementById('metrics').innerHTML = rows
     .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`)
     .join('');
+
+  const telemetry = document.getElementById('telemetry');
+  if (telemetry) {
+    telemetry.textContent = `step ${stepCount} · A ${rep.area.toFixed(2)} · clr ${minClear.toFixed(3)}`;
+  }
 }
 
 // ---- rendering (hand-rolled wireframe projection) -----------------------
 const canvas = document.getElementById('c');
+const stage = document.getElementById('view');
 const ctx = canvas.getContext('2d');
 let rotY = 0.6,
   rotX = -0.3,
-  dragging = false,
-  lx = 0,
-  ly = 0;
-let zoom = 1;
-canvas.addEventListener('mousedown', (e) => {
-  dragging = true;
-  lx = e.clientX;
-  ly = e.clientY;
+  zoom = 1;
+
+// Theme-aware wireframe palette (updates on themechange)
+let wireColorK = '#e0653b';
+let wireColorM = '#6cd0ff';
+function syncWireColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const w = cs.getPropertyValue('--color-warning').trim();
+  const b = cs.getPropertyValue('--color-brand').trim();
+  if (w) wireColorK = w;
+  if (b) wireColorM = b;
+}
+syncWireColors();
+document.addEventListener('themechange', syncWireColors);
+
+// Unified Pointer Events: 1-finger orbit + 2-finger pinch zoom
+const pointers = new Map();
+let pinchDist = null;
+
+function pointerDistance() {
+  const pts = [...pointers.values()];
+  if (pts.length < 2) return null;
+  const dx = pts[0].x - pts[1].x;
+  const dy = pts[0].y - pts[1].y;
+  return Math.hypot(dx, dy);
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  canvas.classList.add('is-orbiting');
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    /* ignore */
+  }
+  if (pointers.size === 2) pinchDist = pointerDistance();
 });
-window.addEventListener('mouseup', () => (dragging = false));
-window.addEventListener('mousemove', (e) => {
-  if (!dragging) return;
-  rotY += (e.clientX - lx) * 0.01;
-  rotX += (e.clientY - ly) * 0.01;
-  lx = e.clientX;
-  ly = e.clientY;
+
+canvas.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  const dx = e.clientX - prev.x;
+  const dy = e.clientY - prev.y;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size === 1) {
+    rotY += dx * 0.01;
+    rotX += dy * 0.01;
+  } else if (pointers.size === 2) {
+    const dist = pointerDistance();
+    if (pinchDist && dist) {
+      zoom = Math.max(0.2, Math.min(6, zoom * (dist / pinchDist)));
+    }
+    pinchDist = dist;
+  }
 });
+
+function releasePointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchDist = null;
+  if (pointers.size === 0) {
+    canvas.classList.remove('is-orbiting');
+    if (expConfig) expConfig.notifyChange();
+  }
+}
+canvas.addEventListener('pointerup', releasePointer);
+canvas.addEventListener('pointercancel', releasePointer);
+
 canvas.addEventListener(
   'wheel',
   (e) => {
@@ -311,8 +375,12 @@ canvas.addEventListener(
 
 function resize() {
   const r = canvas.getBoundingClientRect();
-  canvas.width = r.width * devicePixelRatio;
-  canvas.height = r.height * devicePixelRatio;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(r.width * dpr));
+  canvas.height = Math.max(1, Math.round(r.height * dpr));
+}
+if (typeof ResizeObserver === 'function' && stage) {
+  new ResizeObserver(resize).observe(stage);
 }
 window.addEventListener('resize', resize);
 
@@ -350,8 +418,8 @@ function drawEdges(P3, edges, color, width, maxEdges = 24000) {
 
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  drawEdges(K.P, Kedges, '#e0653b', 1); // constraint K
-  drawEdges(P.arraySync(), Medges, '#6cd0ff', 1); // moving mesh M
+  drawEdges(K.P, Kedges, wireColorK, 1); // constraint K
+  drawEdges(P.arraySync(), Medges, wireColorM, 1); // moving mesh M
   requestAnimationFrame(render);
 }
 
@@ -364,24 +432,67 @@ function loop() {
 }
 
 // ---- controls -----------------------------------------------------------
-function stopRun() {
-  running = false;
-  document.getElementById('run').textContent = '▶ Run';
+const runBtn = document.getElementById('run');
+function syncRunBtn() {
+  runBtn.innerHTML = running
+    ? '⏸ <span class="exp-hide-mobile">Pause</span>'
+    : '▶ <span class="exp-hide-mobile">Run</span>';
 }
 
-document.getElementById('run').addEventListener('click', (e) => {
+function stopRun() {
+  running = false;
+  syncRunBtn();
+}
+
+function toggleRun() {
   running = !running;
-  e.target.textContent = running ? '⏸ Pause' : '▶ Run';
+  syncRunBtn();
+}
+
+runBtn.addEventListener('click', toggleRun);
+document.addEventListener('keydown', (e) => {
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    toggleRun();
+  }
 });
+
+const resetCamBtn = document.getElementById('btn-reset-camera');
+if (resetCamBtn) {
+  resetCamBtn.addEventListener('click', () => {
+    rotY = 0.6;
+    rotX = -0.3;
+    zoom = 1;
+    window.ExperimentUI?.toast('Camera reset');
+  });
+}
+
+const resetDefaultsBtn = document.getElementById('btn-reset-defaults');
+if (resetDefaultsBtn) {
+  resetDefaultsBtn.addEventListener('click', () => {
+    if (expConfig) expConfig.resetDefaults({ push: true });
+  });
+}
+
 document.getElementById('stepBtn').addEventListener('click', () => step());
 document.getElementById('reset').addEventListener('click', () => {
   stopRun();
   initLab();
 });
-document.getElementById('opt').addEventListener('change', () => (opt = makeOptimizer()));
-document
-  .getElementById('lr')
-  .addEventListener('change', () => opt.setLearningRate(+document.getElementById('lr').value));
+document.getElementById('opt').addEventListener('change', () => {
+  opt = makeOptimizer();
+  if (expConfig) expConfig.notifyChange();
+});
+document.getElementById('lr').addEventListener('change', () => {
+  opt.setLearningRate(+document.getElementById('lr').value);
+  if (expConfig) expConfig.notifyChange();
+});
+document.getElementById('spf').addEventListener('change', () => expConfig?.notifyChange());
+document.getElementById('vstar').addEventListener('change', () => expConfig?.notifyChange());
+document.getElementById('selfcc').addEventListener('change', () => expConfig?.notifyChange());
+document.getElementById('resetOpt').addEventListener('change', () => expConfig?.notifyChange());
 
 // ---- STL import / export ------------------------------------------------
 document.getElementById('importK').addEventListener('click', () => fileInp.click());
@@ -414,6 +525,7 @@ document.getElementById('useDefaultK').addEventListener('click', () => {
 fitRInp.addEventListener('change', () => {
   stopRun();
   initLab();
+  if (expConfig) expConfig.notifyChange();
 });
 autoCenterInp.addEventListener('change', () => {
   if (!importedK) return;
@@ -470,10 +582,150 @@ document.getElementById('retri').addEventListener('click', () => {
   }
 });
 
+// ---- config-centric schema, presets & URL/favorites lifecycle -----------
+const CONFIG_SCHEMA = {
+  optimizer: { type: 'enum', options: ['adam', 'lbfgs', 'qqn'], default: 'adam', urlKey: 'opt' },
+  lr: { type: 'float', min: 0.0001, max: 1, precision: 4, default: 0.02 },
+  spf: { type: 'int', min: 1, max: 60, default: 1 },
+  wArea: { type: 'float', min: 0, max: 2, precision: 2, default: 0.6, urlKey: 'wa' },
+  wVol: { type: 'float', min: 0, max: 2, precision: 2, default: 0.0, urlKey: 'wv' },
+  wFit: { type: 'float', min: 0, max: 2, precision: 2, default: 0.0, urlKey: 'wf' },
+  wLen: { type: 'float', min: 0, max: 2, precision: 2, default: 0.0, urlKey: 'wl' },
+  wAng: { type: 'float', min: 0, max: 1, precision: 2, default: 0.05, urlKey: 'wang' },
+  wSmooth: { type: 'float', min: 0, max: 2, precision: 2, default: 0.15, urlKey: 'ws' },
+  vstar: { type: 'float', min: 0, max: 500, precision: 2, default: 0 },
+  dsafe: { type: 'float', min: 0, max: 0.2, precision: 3, default: 0.05 },
+  selfcc: { type: 'bool', default: false },
+  resetOpt: { type: 'bool', default: true, urlKey: 'ropt' },
+  fitR: { type: 'float', min: 0.05, max: 2, precision: 2, default: 0.95, structural: true },
+  camera: {
+    type: 'json',
+    category: 'camera',
+    default: { rotY: 0.6, rotX: -0.3, zoom: 1 },
+  },
+};
+
+const PRESETS = {
+  default: {
+    label: 'Default Wrap',
+    description: 'Balanced surface-area shrink with mild Laplacian smoothing.',
+    params: {},
+  },
+  'tight-wrap': {
+    label: 'Tight Minimal',
+    description: 'Strong area minimization with small safety margin using L-BFGS.',
+    params: { optimizer: 'lbfgs', lr: 0.03, wArea: 1.4, wSmooth: 0.05, dsafe: 0.02 },
+  },
+  'smooth-shell': {
+    label: 'Smooth Shell',
+    description: 'High Laplacian smoothness and angular regularity around a generous margin.',
+    params: { optimizer: 'adam', lr: 0.02, wArea: 0.5, wSmooth: 0.85, wAng: 0.35, dsafe: 0.1 },
+  },
+  'uniform-edges': {
+    label: 'Uniform Edges',
+    description: 'Edge-length entropy minimization driving equilateral triangulation.',
+    params: { optimizer: 'qqn', lr: 0.015, wArea: 0.7, wLen: 0.9, wAng: 0.25, wSmooth: 0.1 },
+  },
+};
+
+function readDomState() {
+  const w = currentWeights();
+  return {
+    optimizer: document.getElementById('opt').value,
+    lr: +document.getElementById('lr').value,
+    spf: +document.getElementById('spf').value,
+    wArea: w.area,
+    wVol: w.vol,
+    wFit: w.fit,
+    wLen: w.len,
+    wAng: w.ang,
+    wSmooth: w.smooth,
+    vstar: +document.getElementById('vstar').value,
+    dsafe: +dsafeInp.value,
+    selfcc: document.getElementById('selfcc').checked,
+    resetOpt: document.getElementById('resetOpt').checked,
+    fitR: +fitRInp.value,
+    camera: {
+      rotY: Math.round(rotY * 1000) / 1000,
+      rotX: Math.round(rotX * 1000) / 1000,
+      zoom: Math.round(zoom * 1000) / 1000,
+    },
+  };
+}
+
+function applyDomState(s, { structural }) {
+  document.getElementById('opt').value = s.optimizer;
+  document.getElementById('lr').value = String(s.lr);
+  document.getElementById('spf').value = String(s.spf);
+  fitRInp.value = String(s.fitR);
+  dsafeInp.value = String(s.dsafe);
+  dsafeV.textContent = (+s.dsafe).toFixed(3);
+  document.getElementById('selfcc').checked = Boolean(s.selfcc);
+  document.getElementById('resetOpt').checked = Boolean(s.resetOpt);
+
+  const wMap = {
+    area: s.wArea,
+    vol: s.wVol,
+    fit: s.wFit,
+    len: s.wLen,
+    ang: s.wAng,
+    smooth: s.wSmooth,
+  };
+  for (const k in wInputs) {
+    if (wMap[k] !== undefined) {
+      wInputs[k].inp.value = String(wMap[k]);
+      wInputs[k].upd();
+    }
+  }
+  if (s.camera && typeof s.camera === 'object') {
+    if (Number.isFinite(s.camera.rotY)) rotY = s.camera.rotY;
+    if (Number.isFinite(s.camera.rotX)) rotX = s.camera.rotX;
+    if (Number.isFinite(s.camera.zoom)) zoom = Math.max(0.2, Math.min(6, s.camera.zoom));
+  }
+
+  if (structural || !energy) {
+    stopRun();
+    initLab();
+    if (s.vstar > 0) document.getElementById('vstar').value = String(s.vstar);
+  } else {
+    if (s.vstar > 0) document.getElementById('vstar').value = String(s.vstar);
+    opt = makeOptimizer();
+    energy.setWeights(currentWeights());
+    updateMetrics();
+  }
+}
+
 // sync weight labels + start
 for (const k in wInputs) wInputs[k].upd();
 dsafeV.textContent = (+dsafeInp.value).toFixed(3);
 resize();
-initLab();
+
+expConfig = createExperimentConfig({
+  slug: 'mesh',
+  version: 1,
+  schema: CONFIG_SCHEMA,
+  presets: PRESETS,
+  getState: readDomState,
+  applyState: applyDomState,
+  isRunning: () => running,
+  onVisibilityPause: () => stopRun(),
+  onVisibilityResume: () => {
+    running = true;
+    syncRunBtn();
+  },
+  onLaunchFlags: ({ autoplay, warmup }) => {
+    if (warmup > 0) {
+      const steps = Math.min(warmup, 500);
+      for (let i = 0; i < steps; i++) step();
+    }
+    if (autoplay === true) {
+      running = true;
+      syncRunBtn();
+    } else if (autoplay === false) {
+      stopRun();
+    }
+  },
+});
+
 render();
 loop();
