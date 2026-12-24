@@ -1,180 +1,100 @@
 # Constrained Mesh Enclosure Lab
 
-> Watch a surface shrink-wrap itself around a shape it is never allowed to touch.
+> **Watch a deformable 3D surface shrink-wrap itself around a keep-out volume it is never allowed to touch — where soft geometric energies meet an exact continuous collision wall.**
 
-A familiar physical intuition—wrapping a taut skin around an object—as a live optimization
-problem you can watch unfold in your browser. A deformable triangulated
-mesh flows "downhill" on an energy landscape (it wants to minimize its
-surface area, match a target volume, keep its triangles well-shaped, and so
-on), while a hard collision-detection wall guarantees it never intrudes into
-an inner "keep-out" shape. The result is a small, tangible instrument for
-studying how surfaces settle, and—more subtly—how the _choice of optimizer_
-quietly decides which of many equally-good answers you end up with.
-
-This document is a tour for the curious reader, not a developer's manual. If
-you want the formulas, the derivations, or the file layout, those live in
-the companion documents (`idea.md`, `math_outline.md`,
-`novelty_utility.md`, and `use_cases.md`).
+The **Constrained Mesh Enclosure Lab** turns shrink-wrapping into a live, interactive optimization experiment in your browser. A closed triangulated outer mesh $M$ flows downhill on a customizable combination of geometric energies (surface area, target volume, vertex fidelity, edge-length entropy, triangle regularity, and Laplacian smoothness) while a hard **Continuous Collision Detection (CCD)** pipeline and per-vertex trust radii guarantee it never intrudes into an inner keep-out shape $K$. Because the obstacle is enforced as an exact geometric wall rather than a soft penalty spring, you can freely tune energies, import custom STL objects, and compare how **Adam**, **L-BFGS**, and **QQN** navigate the same constrained landscape.
 
 ---
 
-## 1. The Idea in Plain Terms
+## What You're Seeing (Quick Visual Guide)
 
-Imagine a fixed inner object—call it the _keep-out volume_, `K`. Now imagine
-a stretchy, closed surface draped loosely around it. We give that surface a
-set of _preferences_: maybe it wants to be as small as possible (a tight
-shrink-wrap), maybe it wants to enclose a specific amount of space, maybe it
-wants its facets to be uniform and its triangles to be pretty. These
-preferences are encoded as an **energy**, and the surface continually nudges
-itself to lower that energy.
+- **Inner warm orange/amber wireframe (`K`):** The static keep-out volume (a built-in 80-triangle icosphere of radius `0.95`, or any custom `.stl` you import). It never moves.
+- **Outer cool cyan/blue wireframe (`M`):** The deformable 320-triangle enclosure mesh (162 vertices, 480 edges) that flows downhill each step.
+- **Visible clearance gap ($\delta_{\text{safe}}$):** Even at full shrink-wrap contact, $M$ stops cleanly outside $K$ by the safety margin $\delta_{\text{safe}}$ (default `0.050`).
+- **Top-right HUD telemetry:** Live readout of `step`, total surface area `A`, and minimum signed clearance `clr` (which never drops below $\delta_{\text{safe}}$).
+- **Live Metrics (`⚙ Settings → Analysis`):** Real-time breakdown of Surface area, Volume, Edge-length entropy $H / H_{\max}$, Angular and Laplacian energies, Min clearance, active Contacts, Step / rejects, and Max trust radius $r$.
 
-The twist is that the surface is under a **hard rule**, not a gentle
-suggestion: it may _never_ penetrate the inner object, and (approximately)
-it may never pass through itself. Rather than adding a "penalty" that merely
-discourages intrusion, the lab uses _continuous collision detection_
-(CCD)—the same family of techniques used to keep cloth and rigid bodies from
-tunneling through each other in physics simulations—to catch the exact
-moment any part of the surface _would_ cross the boundary, and clips the
-motion right there. It is a wall, not a spring.
+Drag to orbit the 3D wireframe, scroll or pinch to zoom, press `Space` to run/pause, and press `S` (or `,`) to open **⚙ Settings**.
 
-So the surface behaves like a shrink-wrap that flows freely in open space
-but _slides_ along the forbidden geometry when it bumps into it, creeping
-around obstacles rather than stalling against them.
+---
 
-## 2. Why This Is Interesting
+## Try These First (3 Signature Recipes)
 
-Here is the part that turns a graphics demo into a small research
-instrument. Several of the surface's "preferences"—edge-length uniformity in
-particular—have a curious property: **many different surfaces satisfy them
-equally well.** When every edge contributes the same amount to the
-length distribution, the relevant energy term saturates; a whole _family_ of
-tessellations ties for first place. There is no single winner.
+Open **⚙ Settings → Simulation** and try these three starting points:
 
-So what actually breaks the tie? It turns out that the **optimizer**
-does—the numerical method used to walk downhill. Give the lab the identical
-starting mesh and the identical energy, then switch from Adam to L-BFGS to
-QQN, and you will watch it converge on _visibly different_ final surfaces
-that nonetheless score identically. I find this "fingerprinting" effect
-genuinely fun to watch: the optimizer's personality is written into the
-geometry it leaves behind.
+| Recipe | Settings | What to Watch For |
+| --- | --- | --- |
+| **1. Tight Minimal Shrink-Wrap** | Preset **Tight Minimal** (`L-BFGS`, `lr = 0.03`, $\lambda_{\text{area}} = 1.40$, $\lambda_{\text{smooth}} = 0.05$, $\delta_{\text{safe}} = 0.020$) | Rapid inward collapse that arrests cleanly at `clr = 0.020` with all 162 vertices resting on the offset shell; compare with **Reset optimizer on truncation** unchecked to see stale curvature jitter. |
+| **2. Inflate / Deflate to Spec** | `Adam`, `lr = 0.02`, $\lambda_{\text{area}} = 0.20$, $\lambda_{\text{vol}} = 1.20$, $\lambda_{\text{smooth}} = 0.20$, **Target Vol** = `65` (then `10`) | At `Target Vol = 65` the shell inflates smoothly; dropping **Target Vol** to `10` deflates it until the hard CCD wall overrides the infeasible volume target at $\delta_{\text{safe}}$. |
+| **3. Optimizer Fingerprinting** | Preset **Uniform Edges** ($\lambda_{\text{area}} = 0.70$, $\lambda_{\text{len}} = 0.90$, $\lambda_{\text{ang}} = 0.25$, $\lambda_{\text{smooth}} = 0.10$), compare `QQN` vs. `Adam` vs. `L-BFGS` | From the identical starting mesh and energy weights, each optimizer takes a distinct trajectory through the degenerate edge-length entropy basin and multi-contact boundary. |
 
-That phenomenon is the heart of the lab. It is a clean, reproducible way to
-_see_ something usually invisible—that the path an optimizer takes, and the
-way it negotiates the sharp corners of a constrained feasible region
-(where several collisions happen at once), materially shapes the outcome.
-This "optimizer fingerprinting" effect is not unique to the mesh; it recurs
-throughout the sibling _geometric attractor_ experiments — the **Geometric
-Entropy Lab**, the **Dihedral Attractors** lab, and the **No-Three-in-Line
-Lab** all exhibit the same phenomenon in different guises. Wherever an energy
-has a large family of tied optima, the numerical method quietly becomes the
-selector. The mesh lab is simply the place where the tie-breaking is easiest
-to _watch_ in three dimensions.
+---
 
-A second, quieter reason it is interesting: because the non-penetration rule
-is exact rather than a tunable penalty, you can adjust the surface's
-preferences _freely_ without also having to balance them against a barrier
-penalty stiffness. The soft goals and the hard constraints stay cleanly separated,
-which makes the lab a good bench for isolating optimizer behavior from the
-usual penalty-tuning artifacts.
-The three optimizers on offer — Adam, L-BFGS, and QQN — are the same trio
-that appears across these experiments. QQN in particular (the
-Quadratic-Quasi-Newton method) is documented at length in its own writeup;
-its defining trait is a curved search path that begins tangent to the safe
-gradient direction before bending toward the bolder quasi-Newton stride,
-which gives it a characteristic personality when it meets the sharp corners
-of a constrained region.
+## How It Works (Intuition & Core Math)
 
-## 3. A Little Background
+Every optimization step cleanly separates **differentiable geometric preferences** from **hard non-penetration geometry**:
 
-None of the individual ingredients here are new, and I want to be honest
-about that. Continuous collision detection comes from cloth and rigid-body
-simulation. The surface energies (area, volume, Laplacian smoothing,
-triangle-quality terms) are textbook geometry processing. Trust-region
-descent—taking cautious steps where the landscape is stiff and bold strides
-where it is calm—is classical numerical optimization. Even the entropy-based
-"many optima tie" flavor is borrowed from a sibling **Geometric Entropy
-Lab**.
+1. **Soft Energy & Autodiff (`js/mesh-energy.js`):** TensorFlow.js computes exact reverse-mode gradients of the weighted energy functional over the vertex matrix $P \in \mathbb{R}^{V \times 3}$:
+   $$
+   E(P) = \lambda_{\text{area}} A(P) + \lambda_{\text{vol}}\sqrt{\bigl(V(P) - V^*\bigr)^2 + 10^{-8}} + \lambda_{\text{fit}}\Phi(P) + \lambda_{\text{len}}\bigl(-H_{\text{len}}(P)\bigr) + \lambda_{\text{ang}}\Theta(P) + \lambda_{\text{smooth}}\|LP\|_F^2.
+   $$
+   All norms are softened by $\sqrt{\|\cdot\|^2 + 10^{-12}}$ so gradients stay bounded near collapsed triangles.
 
-What is new is the _combination_: using an exact collision wall to constrain
-an **optimizer** (not a physics simulation), and then treating the
-optimizer's identity as the mechanism that selects among tied solutions.
-One specific, defensible detail matters here—when a step gets truncated or
-projected by a collision, the stateful optimizers (L-BFGS, QQN) have their
-accumulated "memory" of the landscape's curvature **reset** for the affected
-vertices, because curvature estimates measured across a discontinuous
-correction are simply garbage. That reset discipline is the same lesson,
-transported into a collision setting, that shows up elsewhere in this
-collection of experiments.
+2. **Trust Clamping & Exact Static CCD (`js/trust.js`, `js/face-index.js`, `js/ccd.js`, `js/resolve.js`):** Each vertex's proposed step $\Delta p_i$ from Adam, L-BFGS, or QQN is clamped to its per-vertex trust radius ($\|\Delta p_i\|_2 \le r_i$). A uniform 3D grid (`FaceIndex`) narrows candidate faces of $K$ overlapping the vertex's swept AABB, and exact affine point–plane CCD computes the earliest fractional time of impact $t^* \in [0, 1]$ crossing the $\delta_{\text{safe}}$ shell:
+   $$
+   t^* = \frac{d_0 - \delta_{\text{safe}}}{d_0 - d_1}, \qquad d(t) = n \cdot (p_0 + t\,\Delta p - a),
+   $$
+   confirmed by barycentric triangle containment. Impacted vertices snap to the offset plane, and a nearest-feature clearance projection (`enforceClearance()`) guarantees $\text{clearance}(p_i, K) \ge \delta_{\text{safe}}$ for every vertex. Truncated vertices halve their trust radius, and stateful optimizers optionally reset curvature memory across the projection discontinuity.
 
-## 4. Using the Lab
+For an intuition-first walkthrough with hands-on labs, see [Background & Guided Exploration](./docs/education/01-background.md). For full equations, symbol tables, `step()` pseudocode, and a code-vs.-design audit, see [Algorithm & Mathematical Specification](./docs/algorithm-and-math.md).
 
-The lab is a single web page. You press **Run** and watch, or **Step**
-through one iteration at a time, or **Reset** to rebuild the initial shapes.
-The controls let you conduct your own little experiments:
+---
 
-- **Optimizer** — switch between Adam, L-BFGS, and QQN. This is the dial to
-  turn if you want to see the fingerprinting effect for yourself.
-- **Energy weights** — a set of sliders (the "λ" values) that set how much
-  the surface cares about area, volume, fidelity to landmark points,
-  edge-length uniformity, triangle quality, and smoothness. There is also a
-  **Target Volume** to aim for when the volume preference is active.
-- **δ_safe** — how much clearance to keep from the inner keep-out shape.
-- **Self-collision** — toggle an approximate check that keeps the surface
-  from passing through itself.
-- **Reset optimizer on truncation** — the curvature-reset discipline
-  described above (recommended on).
-- **Retriangulate** — a conservative pass that improves the mesh's
-  connectivity, applied only well away from the forbidden geometry.
+## Documentation & Exploration Map
 
-In the viewport you can **drag** to orbit around the scene and use the
-**mouse wheel** to zoom in and out for a closer look at how the surface
-meets the constraint.
+### Curated Documentation & Interactive Guides
 
-A panel of live **metrics** reports what the surface is doing moment to
-moment: its surface area, enclosed volume, how uniform its edges have
-become, its triangle-quality and smoothness energies, the smallest gap to
-the keep-out shape (which should never drop below your clearance setting),
-how many active contacts are in play, and how many steps have been taken or
-rejected.
+| Resource | Audience | Description |
+| --- | --- | --- |
+| [Background & Guided Exploration](./docs/education/01-background.md) | Newcomers & learners | Differentiable shrink-wrap mental model, visual & control-panel decoder, gentle math, and 5 Predict → Observe → Explain browser labs |
+| [Algorithm & Mathematical Specification](./docs/algorithm-and-math.md) | Engineers & researchers | Code-grounded derivations, complete parameter/default table, `step()` pseudocode, complexity notes, and Discrepancy Audit |
+| [Narrated Demo Video Series](./demo/series/index.html) | Visual learners | 5-episode Playwright-recorded walkthrough covering shrink-wrap CCD, optimizer fingerprinting, energy weights, clearance/retriangulation, and STL I/O |
+| [Mathematical Glossary](../../glossary/index.html) | All readers | Site-wide reference for gradients, Shannon entropy, Laplacian operators, quasi-Newton methods, and collision geometry |
 
-## 5. Who Might Find This Useful
+### Preserved Design Scratchpads (Historical Provenance)
 
-- **The curious and the visual learners.** If you have ever wanted to _see_
-  the difference between a "hard wall" constraint and a "soft penalty," or
-  to understand why an optimizer that remembers curvature can get confused
-  when it slams into a boundary, this lab makes those abstractions concrete
-  and three-dimensional.
-- **Educators.** It is a compact teaching vehicle for several ideas at once:
-  projection versus penalty constraint handling, why stateful optimizers
-  need resets across discontinuities, how continuous collision detection
-  prevents tunneling, and the intuition behind degenerate optima and
-  optimizer fingerprinting—all with a tangible artifact on screen.
-- **Researchers and practitioners in optimization and geometry.** As a
-  controlled instrument, it isolates constrained-descent dynamics from
-  penalty-tuning noise, and it surfaces (deliberately) the stiff
-  multi-contact situations where naive descent plus naive collision response
-  tend to fail.
+These original design notes are preserved for historical context and design rationale; see the [Discrepancy Audit](./docs/algorithm-and-math.md#9-discrepancy-audit-code-vs-design-scratchpads) for where the live implementation simplified or diverged from them:
 
-A candid caveat, in the interest of setting expectations: this is a research
-and teaching instrument, not a production geometry tool. Dedicated
-shrink-wrap and remeshing pipelines will produce cleaner results faster for
-real-world models, and the hand-rolled collision code is tuned for
-tractability on modest meshes rather than raw scale. What it offers instead
-is _clarity_—a place to watch constrained optimization think out loud.
+| Scratchpad | Contents |
+| --- | --- |
+| [`idea.md`](./idea.md) | Original problem framing, relationship to sibling geometric-attractor labs, and planned architecture |
+| [`math_outline.md`](./math_outline.md) | Early mathematical problem specification, root-isolation notes, and tolerance coupling checklist |
+| [`novelty_utility.md`](./novelty_utility.md) | Candid assessment of system-level novelty, prior art landscape, and research/teaching utility |
+| [`use_cases.md`](./use_cases.md) | Motivating energy configurations (decal pinning, faceting, volume specs, shrink-wrap, fingerprinting) |
+| [`notes.md`](./notes.md) | Brief early development checklist |
 
-## 6. Where to Go Next
+---
 
-If this piqued your interest, the companion documents go deeper: `idea.md`
-lays out the full concept, `math_outline.md` collects the formulas and the
-open analysis questions, and `novelty_utility.md` and `use_cases.md` place
-the lab in context and sketch the scenarios—uniform tessellations, faceted
-panels, volume-matched enclosures, minimal-area wraps—where each combination
-of preferences becomes interesting.
+## Running Locally
 
-I'm looking forward to seeing what people notice when they start switching
-optimizers and watching the surfaces diverge. Enjoy!
+Because the lab uses ES modules (`<script type="module">`), serve the `Math/` root over HTTP rather than opening `index.html` via `file://`:
+
+```bash
+cd Math
+npx http-server -p 8080
+# Open http://localhost:8080/experiments/mesh/index.html
+```
+
+To run the headless Playwright demo/verification suite (from `Math/experiments/mesh/e2e/`):
+
+```bash
+cd Math/experiments/mesh/e2e
+npm install
+npx playwright test
+```
+
+---
 
 ## License
 
-Part of the experiments collection. See the repository root for license
-details.
+Part of the Mathematical Explorations collection. See the repository root for license details.
