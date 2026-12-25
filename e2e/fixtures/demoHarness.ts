@@ -17,6 +17,7 @@ export { demoClick, demoSelect, demoType, installDemoCursor };
 
 const PROJECT_NAME = "mesh";
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
+const MATH_ROOT = path.resolve(REPO_ROOT, "..", "..");
 export const DEMO_ROOT = path.join(REPO_ROOT, "demo");
 export const SERIES_DIR = path.join(DEMO_ROOT, "series");
 
@@ -52,10 +53,13 @@ async function startStaticAppServer(): Promise<StaticServer> {
   const server: Server = createServer((req, res) => {
     const rawUrl = req.url ?? "/";
     const pathname = decodeURIComponent(rawUrl.split("?")[0] ?? "/");
-    const rel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
-    let filePath = path.resolve(REPO_ROOT, rel);
+    const rel =
+      pathname === "/"
+        ? "experiments/mesh/index.html"
+        : pathname.replace(/^\/+/, "");
+    let filePath = path.resolve(MATH_ROOT, rel);
 
-    if (!filePath.startsWith(REPO_ROOT)) {
+    if (!filePath.startsWith(MATH_ROOT)) {
       res.writeHead(403);
       res.end("Forbidden");
       return;
@@ -87,7 +91,7 @@ async function startStaticAppServer(): Promise<StaticServer> {
   });
 
   const addr = server.address() as AddressInfo;
-  const url = `http://127.0.0.1:${addr.port}/`;
+  const url = `http://127.0.0.1:${addr.port}/experiments/mesh/index.html`;
 
   return {
     url,
@@ -108,6 +112,185 @@ export async function waitForRender(page: Page): Promise<void> {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
+}
+
+/**
+ * Wait until the revamped Mesh Enclosure Lab shell and initial simulation
+ * state are fully booted and rendered.
+ */
+export async function waitForAppReady(page: Page): Promise<void> {
+  await page.locator("#c").waitFor({ state: "visible" });
+  await page.locator("#btn-settings").waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const tel = document.getElementById("telemetry")?.textContent ?? "";
+    const rows = document.querySelectorAll("#metrics > div").length;
+    return /step\s+\d+/i.test(tel) && rows > 0;
+  });
+  await waitForRender(page);
+}
+
+export type SettingsTabId =
+  | "tab-sim"
+  | "tab-geo"
+  | "tab-analysis"
+  | "tab-vis"
+  | "tab-about";
+
+/**
+ * Return whether the centralized `.exp-settings-popup` (`#panel`) is currently open.
+ */
+export async function isSettingsOpen(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const panel = document.getElementById("panel");
+    return Boolean(panel && !panel.hidden);
+  });
+}
+
+/**
+ * Open the centralized `.exp-settings-popup`, optionally docking it to the right side.
+ */
+export async function openSettings(
+  page: Page,
+  paced: boolean,
+  options: { dock?: boolean; pauseAfterMs?: number } = {},
+): Promise<void> {
+  const { dock = false, pauseAfterMs = 220 } = options;
+  if (!(await isSettingsOpen(page))) {
+    await demoClick(page, page.locator("#btn-settings"), paced, pauseAfterMs);
+    await page.locator("#panel").waitFor({ state: "visible" });
+  }
+  if (dock) {
+    await dockSettings(page, true, paced, pauseAfterMs);
+  }
+  await waitForRender(page);
+}
+
+/**
+ * Close the centralized `.exp-settings-popup` if it is currently open.
+ */
+export async function closeSettings(
+  page: Page,
+  paced: boolean,
+  pauseAfterMs = 200,
+): Promise<void> {
+  if (await isSettingsOpen(page)) {
+    await demoClick(
+      page,
+      page.locator("#btn-close-settings"),
+      paced,
+      pauseAfterMs,
+    );
+    await page.locator("#panel").waitFor({ state: "hidden" });
+    await waitForRender(page);
+  }
+}
+
+/**
+ * Toggle whether `.exp-settings-popup` is docked to the right split pane.
+ */
+export async function dockSettings(
+  page: Page,
+  docked: boolean,
+  paced: boolean,
+  pauseAfterMs = 220,
+): Promise<void> {
+  if (docked && !(await isSettingsOpen(page))) {
+    await openSettings(page, paced, { dock: false, pauseAfterMs });
+  }
+  const curDock = await page.locator("#app").getAttribute("data-dock");
+  const isDocked = curDock === "right" || curDock === "left";
+  if (isDocked !== docked) {
+    await demoClick(page, page.locator("#btn-dock"), paced, pauseAfterMs);
+    await waitForRender(page);
+  }
+}
+
+/**
+ * Ensure the Settings popup is open and switch to the given `[role="tab"]`.
+ */
+export async function selectSettingsTab(
+  page: Page,
+  tabId: SettingsTabId,
+  paced: boolean,
+  pauseAfterMs = 220,
+): Promise<void> {
+  if (!(await isSettingsOpen(page))) {
+    await openSettings(page, paced, { pauseAfterMs });
+  }
+  const tab = page.locator(`#${tabId}`);
+  const selected = await tab.getAttribute("aria-selected");
+  if (selected !== "true") {
+    await demoClick(page, tab, paced, pauseAfterMs);
+    await waitForRender(page);
+  }
+}
+
+/**
+ * Expand a collapsible `<details class="exp-section" data-section-id="...">` if collapsed.
+ */
+export async function expandSection(
+  page: Page,
+  sectionId: string,
+  paced: boolean,
+  pauseAfterMs = 200,
+): Promise<void> {
+  const details = page.locator(
+    `details.exp-section[data-section-id="${sectionId}"]`,
+  );
+  const isOpen = await details.evaluate((el) => (el as HTMLDetailsElement).open);
+  if (!isOpen) {
+    await demoClick(
+      page,
+      details.locator(":scope > summary"),
+      paced,
+      pauseAfterMs,
+    );
+    await waitForRender(page);
+  }
+}
+
+/**
+ * Ensure a control inside (or outside) the Settings popup is visible by opening
+ * Settings, activating its owning `[role="tabpanel"]`, expanding any collapsed
+ * `<details class="exp-section">`, and scrolling it into view.
+ */
+export async function ensureControlVisible(
+  page: Page,
+  selector: string,
+  paced: boolean,
+): Promise<void> {
+  const info = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const inPopup = Boolean(el.closest(".exp-settings-popup"));
+    const tabPanel = el.closest('[role="tabpanel"]');
+    const tabId = tabPanel?.getAttribute("aria-labelledby") ?? null;
+    const section = el.closest("details.exp-section") as HTMLDetailsElement | null;
+    const sectionId = section?.dataset.sectionId ?? null;
+    const sectionOpen = section ? section.open : true;
+    return { inPopup, tabId, sectionId, sectionOpen };
+  }, selector);
+
+  if (info?.inPopup) {
+    if (!(await isSettingsOpen(page))) {
+      await openSettings(page, paced);
+    }
+    if (info.tabId) {
+      await selectSettingsTab(page, info.tabId as SettingsTabId, paced);
+    }
+    if (info.sectionId && !info.sectionOpen) {
+      await expandSection(page, info.sectionId, paced);
+    }
+  }
+
+  await page.locator(selector).scrollIntoViewIfNeeded();
+}
+
+/**
+ * Read the live `#telemetry` string from the floating `.exp-hud` bar.
+ */
+export async function readTelemetry(page: Page): Promise<string> {
+  return (await page.locator("#telemetry").textContent())?.trim() ?? "";
 }
 
 /**
@@ -202,8 +385,8 @@ export async function demoSweepSlider(
   options: { steps?: number; durationMs?: number; pauseAfterMs?: number } = {},
 ): Promise<void> {
   const { steps = 16, durationMs = 550, pauseAfterMs = 200 } = options;
+  await ensureControlVisible(page, selector, paced);
   const slider = page.locator(selector);
-  await slider.scrollIntoViewIfNeeded();
 
   const meta = await slider.evaluate((el) => {
     const input = el as HTMLInputElement;
@@ -287,8 +470,8 @@ export async function demoSetNumber(
   paced: boolean,
   pauseAfterMs = 200,
 ): Promise<void> {
+  await ensureControlVisible(page, selector, paced);
   const input = page.locator(selector);
-  await input.scrollIntoViewIfNeeded();
   if (paced) {
     await demoType(page, input, String(value), true, pauseAfterMs);
     await input.evaluate((el) => {
@@ -311,8 +494,8 @@ export async function demoSetCheckbox(
   paced: boolean,
   pauseAfterMs = 220,
 ): Promise<void> {
+  await ensureControlVisible(page, selector, paced);
   const input = page.locator(selector);
-  await input.scrollIntoViewIfNeeded();
   const current = await input.isChecked();
   if (current !== checked) {
     await demoClick(page, input, paced, pauseAfterMs);

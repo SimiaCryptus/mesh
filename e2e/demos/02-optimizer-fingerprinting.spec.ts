@@ -1,17 +1,20 @@
 import { expect, test } from "@playwright/test";
 import {
+  closeSettings,
   demoClick,
   demoOrbit,
   demoSelect,
   demoSetNumber,
   demoSetWeight,
+  ensureControlVisible,
   installDemoCursor,
+  openSettings,
   readMetrics,
   runForSteps,
   setupEpisode,
   showIntroSplash,
   showOutroSplash,
-  waitForRender,
+  waitForAppReady,
   type EpisodeContext,
 } from "../fixtures/demoHarness";
 
@@ -78,12 +81,13 @@ test("Episode 2: Compare Adam, L-BFGS, and QQN on the same constrained energy", 
   });
 
   await page.goto(appUrl);
-  await expect(page.locator("#opt")).toBeVisible();
-  await waitForRender(page);
+  await waitForAppReady(page);
 
   await narrator.say(page, NARRATION.intro);
 
   await narrator.speakDuring(page, NARRATION.setup, async () => {
+    await openSettings(page, paced, { dock: true });
+    await expect(page.locator("#opt")).toBeVisible();
     await demoSetNumber(page, "#spf", 2, paced, 150);
     await demoSetWeight(page, "len", 1.2, paced, { durationMs: 600, pauseAfterMs: 200 });
     await demoSetWeight(page, "area", 0.5, paced, { durationMs: 450, pauseAfterMs: 200 });
@@ -91,6 +95,7 @@ test("Episode 2: Compare Adam, L-BFGS, and QQN on the same constrained energy", 
 
   // 1. Adam
   await narrator.speakDuring(page, NARRATION.adam, async () => {
+    await ensureControlVisible(page, "#opt", paced);
     await demoSelect(page, page.locator("#opt"), "adam", paced, 200);
     await runForSteps(page, 45, paced, 250);
   });
@@ -106,6 +111,7 @@ test("Episode 2: Compare Adam, L-BFGS, and QQN on the same constrained energy", 
   // 2. L-BFGS
   await narrator.speakDuring(page, NARRATION.lbfgs, async () => {
     await demoClick(page, page.locator("#reset"), paced, 250);
+    await ensureControlVisible(page, "#opt", paced);
     await demoSelect(page, page.locator("#opt"), "lbfgs", paced, 250);
     await runForSteps(page, 45, paced, 250);
   });
@@ -121,6 +127,7 @@ test("Episode 2: Compare Adam, L-BFGS, and QQN on the same constrained energy", 
   // 3. QQN
   await narrator.speakDuring(page, NARRATION.qqn, async () => {
     await demoClick(page, page.locator("#reset"), paced, 250);
+    await ensureControlVisible(page, "#opt", paced);
     await demoSelect(page, page.locator("#opt"), "qqn", paced, 250);
     await runForSteps(page, 45, paced, 250);
   });
@@ -134,6 +141,7 @@ test("Episode 2: Compare Adam, L-BFGS, and QQN on the same constrained energy", 
   );
 
   await narrator.speakDuring(page, NARRATION.compare, async () => {
+    await closeSettings(page, paced, 200);
     await demoOrbit(page, 0.35, 0.48, 0.68, 0.4, paced, 300);
   });
   await demo.capture(

@@ -1,22 +1,22 @@
 WEBVTT
 
 1
-00:00:04.143 --> 00:00:12.543
+00:00:05.942 --> 00:00:14.342
 Six differentiable energy sliders shape how the enclosure behaves—while the hard collision wall stays completely independent of your weights.
 
 2
-00:00:13.115 --> 00:00:22.075
+00:00:15.523 --> 00:00:24.483
 Let's set Target Volume to twelve and dial up lambda vol while reducing lambda area. The surface contracts to match the exact volume budget.
 
 3
-00:00:32.495 --> 00:00:41.935
+00:00:47.008 --> 00:00:56.448
 Next, turn up angular regularity and Laplacian smoothness. Triangles pull toward sixty-degree equilateral shapes and sharp creases relax.
 
 4
-00:00:47.317 --> 00:00:56.037
+00:01:14.205 --> 00:01:22.925
 Finally, raising lambda fit pulls vertices back toward their initial landmark coordinates, creating a spring-like tug-of-war against volume pressure.
 
 5
-00:01:01.602 --> 00:01:09.202
+00:01:36.701 --> 00:01:44.301
 Because constraints are enforced geometrically rather than as stiff penalties, you can blend any combination of energy terms freely.
 

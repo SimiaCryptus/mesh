@@ -1,16 +1,20 @@
 import { expect, test } from "@playwright/test";
 import {
+  closeSettings,
   demoClick,
   demoOrbit,
   demoSetNumber,
   demoZoom,
   installDemoCursor,
+  openSettings,
   readMetrics,
   readStepCount,
   runForSteps,
+  selectSettingsTab,
   setupEpisode,
   showIntroSplash,
   showOutroSplash,
+  waitForAppReady,
   waitForRender,
   type EpisodeContext,
 } from "../fixtures/demoHarness";
@@ -76,9 +80,7 @@ test("Episode 1: Shrink-wrapping around the keep-out sphere with exact CCD", asy
   });
 
   await page.goto(appUrl);
-  await expect(page.locator("#c")).toBeVisible();
-  await expect(page.locator("#metrics")).toContainText("Surface area");
-  await waitForRender(page);
+  await waitForAppReady(page);
 
   const initialMetrics = await readMetrics(page);
   const initialArea = parseFloat(initialMetrics["Surface area"] ?? "0");
@@ -107,7 +109,9 @@ test("Episode 1: Shrink-wrapping around the keep-out sphere with exact CCD", asy
   );
 
   await narrator.speakDuring(page, NARRATION.run, async () => {
+    await openSettings(page, paced, { dock: true });
     await demoSetNumber(page, "#spf", 2, paced, 150);
+    await closeSettings(page, paced, 150);
     await runForSteps(page, 60, paced, 250);
   });
   await demo.capture(
@@ -135,6 +139,10 @@ test("Episode 1: Shrink-wrapping around the keep-out sphere with exact CCD", asy
   expect(finalArea).toBeLessThan(initialArea);
   expect(minClear).toBeGreaterThanOrEqual(0.045);
 
-  await narrator.say(page, NARRATION.metrics);
+  await narrator.speakDuring(page, NARRATION.metrics, async () => {
+    await openSettings(page, paced, { dock: true });
+    await selectSettingsTab(page, "tab-analysis", paced, 300);
+    await expect(page.locator("#metrics")).toBeVisible();
+  });
   await showOutroSplash(page, narrator);
 });

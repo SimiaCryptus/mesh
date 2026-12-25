@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { statSync } from "node:fs";
 import {
+  closeSettings,
   createSampleBoxSTL,
   demoClick,
   demoOrbit,
@@ -8,12 +9,16 @@ import {
   demoSetCheckbox,
   demoSetNumber,
   demoZoom,
+  ensureControlVisible,
   installDemoCursor,
+  openSettings,
   readMetrics,
   runForSteps,
+  selectSettingsTab,
   setupEpisode,
   showIntroSplash,
   showOutroSplash,
+  waitForAppReady,
   waitForRender,
   type EpisodeContext,
 } from "../fixtures/demoHarness";
@@ -81,8 +86,10 @@ test("Episode 5: Import a custom STL keep-out volume, shrink-wrap it, and export
   });
 
   await page.goto(appUrl);
+  await waitForAppReady(page);
+  await openSettings(page, paced, { dock: true });
+  await selectSettingsTab(page, "tab-geo", paced);
   await expect(page.locator("#importK")).toBeVisible();
-  await waitForRender(page);
 
   await narrator.say(page, NARRATION.intro);
 
@@ -108,6 +115,8 @@ test("Episode 5: Import a custom STL keep-out volume, shrink-wrap it, and export
 
   // Shrink-wrap around the imported rectangular bar using QQN
   await narrator.speakDuring(page, NARRATION.wrap, async () => {
+    await selectSettingsTab(page, "tab-sim", paced, 200);
+    await ensureControlVisible(page, "#opt", paced);
     await demoSelect(page, page.locator("#opt"), "qqn", paced, 200);
     await demoSetNumber(page, "#spf", 2, paced, 150);
     await runForSteps(page, 55, paced, 250);
@@ -123,6 +132,7 @@ test("Episode 5: Import a custom STL keep-out volume, shrink-wrap it, and export
 
   // Orbit and zoom to inspect the asymmetric enclosure
   await narrator.speakDuring(page, NARRATION.orbit, async () => {
+    await closeSettings(page, paced, 200);
     await demoZoom(page, -350, paced, 200);
     await demoOrbit(page, 0.35, 0.5, 0.7, 0.36, paced, 280);
     await demoOrbit(page, 0.65, 0.4, 0.32, 0.62, paced, 280);
@@ -136,6 +146,8 @@ test("Episode 5: Import a custom STL keep-out volume, shrink-wrap it, and export
 
   // Export binary STL in source units
   await narrator.speakDuring(page, NARRATION.exportStl, async () => {
+    await openSettings(page, paced, { dock: true });
+    await selectSettingsTab(page, "tab-geo", paced, 200);
     await demoSetCheckbox(page, "#srcUnits", true, paced, 200);
     const downloadPromise = page.waitForEvent("download");
     await demoClick(page, page.locator("#exportM"), paced, 300);

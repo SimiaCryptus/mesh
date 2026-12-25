@@ -1,24 +1,24 @@
 1
-00:00:04,199 --> 00:00:14,599
+00:00:07,211 --> 00:00:17,611
 The Constraints section governs the hard geometric rules: safety clearance delta safe, approximate self-collision, curvature resets, and edge-flip retriangulation.
 
 2
-00:00:15,055 --> 00:00:21,615
+00:00:18,069 --> 00:00:24,629
 First, let's wrap the mesh tightly onto the default zero-point-zero-five clearance shell around the inner sphere.
 
 3
-00:00:31,886 --> 00:00:41,966
+00:00:35,747 --> 00:00:45,827
 Now sweep delta safe up to zero-point-one-eight and run a few steps. The hard projection immediately pushes the entire surface outward to honor the wider buffer.
 
 4
-00:00:44,483 --> 00:00:55,283
+00:00:52,750 --> 00:01:03,550
 Enabling approximate self-collision adds point-versus-face checks across the moving mesh, while keeping Reset Optimizer on Truncation clears stale curvature memory after contact.
 
 5
-00:00:55,849 --> 00:01:05,529
+00:01:05,141 --> 00:01:14,821
 Finally, click Retriangulate to run conservative edge flips in the open region away from the boundary, improving mesh connectivity without risking penetration.
 
 6
-00:01:06,065 --> 00:01:12,625
+00:01:16,005 --> 00:01:22,565
 Zooming in confirms the wider clearance halo around the core—exact geometry, zero penetration.
 

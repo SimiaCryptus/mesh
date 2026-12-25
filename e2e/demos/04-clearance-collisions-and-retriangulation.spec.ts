@@ -1,17 +1,21 @@
 import { expect, test } from "@playwright/test";
 import {
+  closeSettings,
   demoClick,
   demoOrbit,
   demoSetCheckbox,
   demoSetNumber,
   demoSweepSlider,
   demoZoom,
+  expandSection,
   installDemoCursor,
+  openSettings,
   readMetrics,
   runForSteps,
   setupEpisode,
   showIntroSplash,
   showOutroSplash,
+  waitForAppReady,
   waitForRender,
   type EpisodeContext,
 } from "../fixtures/demoHarness";
@@ -79,8 +83,10 @@ test("Episode 4: Hard clearance buffer, self-collision, and retriangulation", as
   });
 
   await page.goto(appUrl);
+  await waitForAppReady(page);
+  await openSettings(page, paced, { dock: true });
+  await expandSection(page, "constraints", paced);
   await expect(page.locator("#dsafe")).toBeVisible();
-  await waitForRender(page);
 
   await narrator.say(page, NARRATION.intro);
 
@@ -144,6 +150,7 @@ test("Episode 4: Hard clearance buffer, self-collision, and retriangulation", as
   );
 
   await narrator.speakDuring(page, NARRATION.closing, async () => {
+    await closeSettings(page, paced, 200);
     await demoZoom(page, -360, paced, 200);
     await demoOrbit(page, 0.35, 0.5, 0.65, 0.4, paced, 280);
   });

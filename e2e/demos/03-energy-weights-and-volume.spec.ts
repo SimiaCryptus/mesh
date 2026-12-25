@@ -1,15 +1,17 @@
 import { expect, test } from "@playwright/test";
 import {
+  closeSettings,
   demoOrbit,
   demoSetNumber,
   demoSetWeight,
   installDemoCursor,
+  openSettings,
   readMetrics,
   runForSteps,
   setupEpisode,
   showIntroSplash,
   showOutroSplash,
-  waitForRender,
+  waitForAppReady,
   type EpisodeContext,
 } from "../fixtures/demoHarness";
 
@@ -74,8 +76,9 @@ test("Episode 3: Explore volume matching, angular regularity, smoothness, and fi
   });
 
   await page.goto(appUrl);
+  await waitForAppReady(page);
+  await openSettings(page, paced, { dock: true });
   await expect(page.locator("#weights")).toBeVisible();
-  await waitForRender(page);
 
   const initMetrics = await readMetrics(page);
   const initVol = parseFloat(initMetrics["Volume"] ?? "0");
@@ -138,6 +141,7 @@ test("Episode 3: Explore volume matching, angular regularity, smoothness, and fi
   );
 
   await narrator.speakDuring(page, NARRATION.closing, async () => {
+    await closeSettings(page, paced, 200);
     await demoOrbit(page, 0.35, 0.5, 0.62, 0.42, paced, 250);
   });
 

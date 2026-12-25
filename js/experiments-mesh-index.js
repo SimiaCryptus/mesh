@@ -418,13 +418,15 @@ function drawEdges(P3, edges, color, width, maxEdges = 24000) {
 
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  drawEdges(K.P, Kedges, wireColorK, 1); // constraint K
-  drawEdges(P.arraySync(), Medges, wireColorM, 1); // moving mesh M
+  if (K && P) {
+    drawEdges(K.P, Kedges, wireColorK, 1); // constraint K
+    drawEdges(P.arraySync(), Medges, wireColorM, 1); // moving mesh M
+  }
   requestAnimationFrame(render);
 }
 
 function loop() {
-  if (running) {
+  if (running && P && energy) {
     const n = Math.max(1, +document.getElementById('spf').value);
     for (let k = 0; k < n; k++) step();
   }
